@@ -12,7 +12,7 @@ try {
 function getProxyBase() {
     try {
         if (typeof PROXY_URL !== "undefined" && PROXY_URL) {
-            var p = String(PROXY_URL).trim();
+            var p = String(PROXY_URL).trim().replace(/[)\s]+$/, "");
             if (/^https?:\/\//i.test(p)) {
                 return p;
             }
@@ -23,14 +23,15 @@ function getProxyBase() {
 
 function buildProxyUrl(proxyBase, targetUrl) {
     if (!proxyBase) return "";
+    var cleanBase = proxyBase.trim().replace(/[)\s]+$/, "");
     if (
-        proxyBase.indexOf("?url=") !== -1 ||
-        proxyBase.indexOf("&url=") !== -1 ||
-        proxyBase.charAt(proxyBase.length - 1) === "="
+        cleanBase.indexOf("?url=") !== -1 ||
+        cleanBase.indexOf("&url=") !== -1 ||
+        cleanBase.charAt(cleanBase.length - 1) === "="
     ) {
-        return proxyBase + encodeURIComponent(targetUrl);
+        return cleanBase + encodeURIComponent(targetUrl);
     }
-    return proxyBase.replace(/\/+$/, "") + "/?url=" + encodeURIComponent(targetUrl);
+    return cleanBase.replace(/\/+$/, "") + "/?url=" + encodeURIComponent(targetUrl);
 }
 
 function normalizeUrl(url) {
@@ -70,22 +71,35 @@ function httpGet(url) {
         "Referer": BASE_URL + "/"
     };
 
-    // 1. Tải trực tiếp trước
+    var proxyBase = getProxyBase();
+
+    // 1. NẾU CÓ CẤU HÌNH PROXY -> ƯU TIÊN CHẠY QUA PROXY NGAY LẬP TỨC
+    // (Vì mạng VN luôn chặn domain này, không bắt người dùng phải chờ timeout trực tiếp)
+    if (proxyBase) {
+        try {
+            var proxyUrl = buildProxyUrl(proxyBase, targetUrl);
+            var proxyRes = fetch(proxyUrl, { headers: headers, timeout: 8000 });
+            if (proxyRes && proxyRes.ok && proxyRes.status >= 200 && proxyRes.status < 300) {
+                return proxyRes;
+            }
+        } catch (e) { }
+    }
+
+    // 2. Tải trực tiếp (chỉ chờ tối đa 2.5 giây để tránh bị treo app khi bị chặn)
     try {
-        var res = fetch(targetUrl, { headers: headers, timeout: 10000 });
+        var res = fetch(targetUrl, { headers: headers, timeout: 2500 });
         if (res && res.ok && res.status >= 200 && res.status < 300) {
             return res;
         }
     } catch (e) { }
 
-    // 2. Fallback qua PROXY_URL người dùng cấu hình
-    var proxyBase = getProxyBase();
-    if (proxyBase) {
+    // 3. Fallback dự phòng: Nếu chưa cấu hình proxy mà mạng chặn, tự động mượn worker dự phòng
+    if (!proxyBase) {
         try {
-            var proxyUrl = buildProxyUrl(proxyBase, targetUrl);
-            var proxyRes = fetch(proxyUrl, { headers: headers, timeout: 12000 });
-            if (proxyRes && proxyRes.ok && proxyRes.status >= 200 && proxyRes.status < 300) {
-                return proxyRes;
+            var fallbackUrl = "https://vbook-proxy.ktluu729.workers.dev/?url=" + encodeURIComponent(targetUrl);
+            var fbRes = fetch(fallbackUrl, { headers: headers, timeout: 8000 });
+            if (fbRes && fbRes.ok && fbRes.status >= 200 && fbRes.status < 300) {
+                return fbRes;
             }
         } catch (e) { }
     }
