@@ -1,0 +1,38 @@
+{
+    "metadata": {
+        "name": "Truyện Sex VN",
+        "author": "Z_Tensei",
+        "version": 3,
+        "source": "https://www.truyensexvn.com",
+        "regexp": "(https?://)?(www\\.)?truyensexvn\\.com/truyen-sex/.+",
+        "description": "Đọc truyện tại truyensexvn.com (hỗ trợ đổi Domain và Proxy trong Cài đặt)",
+        "locale": "vi",
+        "language": "vi",
+        "type": "novel",
+        "nsfw": true
+    },
+    "script": {
+        "home": "home.js",
+        "genre": "genre.js",
+        "detail": "detail.js",
+        "search": "search.js",
+        "toc": "toc.js",
+        "chap": "chap.js"
+    },
+    "config": {
+        "DOMAIN": {
+            "title": "Domain",
+            "default": "https://www.truyensexvn.com",
+            "mode": "input",
+            "format": "text"
+        },
+        "PROXY_URL": {
+            "title": "Proxy URL (tùy chọn, vd: https://your-worker.workers.dev/?url=)",
+            "default": "",
+            "mode": "input",
+            "format": "text"
+        },
+        "thread_num": 2,
+        "delay": 300
+    }
+}
